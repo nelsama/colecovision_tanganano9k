@@ -1,0 +1,41 @@
+<?xml version="1" encoding="UTF-8"?>
+<!DOCTYPE gowin-fpga-project>
+<Project>
+    <Template>FPGA</Template>
+    <Version>5</Version>
+    <Device name="GW1NR-9C" pn="GW1NR-LV9QN88PC6/I5">gw1nr9c-004</Device>
+    <FileList>
+        <File path="src/cpu/T80_Pack.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/cpu/T80_ALU.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/cpu/T80_MCode.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/cpu/T80_Reg.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/cpu/T80.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/cpu/T80sed.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/vdp18/vdp18_pack-p.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/vdp18/vdp18_col_pack-p.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/vdp18/vdp18_addr_mux.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/vdp18/vdp18_clk_gen.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/vdp18/vdp18_col_mux.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/vdp18/vdp18_cpuio.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/vdp18/vdp18_ctrl.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/vdp18/vdp18_hor_vert.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/vdp18/vdp18_pattern.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/vdp18/vdp18_sprite.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/vdp18/vdp18_core.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/coleco/coleco_vdp.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/coleco/sn76489.v" type="file.verilog" enable="1"/>
+        <File path="src/board/coleco2hdmi.v" type="file.verilog" enable="1"/>
+        <File path="src/board/coleco_sys.v" type="file.verilog" enable="1"/>
+        <File path="src/board/coleco_psport.v" type="file.verilog" enable="1"/>
+        <File path="src/board/coleco_uart.v" type="file.verilog" enable="1"/>
+        <File path="src/memory/psram_chan.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/board/coleco_top.v" type="file.verilog" enable="1"/>
+        <File path="src/board/hdmi/hdmi_phy.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/board/hdmi/hdmi_tx.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/board/hdmi/tmds_encoder_2.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/board/hdmi/clk_27x5.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/board/hdmi_audio.v" type="file.verilog" enable="1"/>
+        <File path="src/board/coleco_tn9k.cst" type="file.cst" enable="1"/>
+        <File path="src/board/coleco_tn9k.sdc" type="file.sdc" enable="1"/>
+    </FileList>
+</Project>

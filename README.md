@@ -1,0 +1,95 @@
+# ColecoVision para la Tang Nano 9K (en desarrollo)
+
+Núcleo de ColecoVision para la Sipeed Tang Nano 9K, con cartuchos desde la SD, HDMI 480p con audio,
+mando por pines y teclado numérico por UART. Parte del proyecto SMS_tanganano9k (mismo Z80 T80, PSG,
+HDMI, PSRAM y cargador SD).
+
+## Estado
+
+| Fase | Estado |
+|---|---|
+| 1. Esqueleto: Z80, mapa de memoria Coleco, puertos, PSG, mandos, HDMI, SD/PSRAM | compila, 0 violaciones de tiempo |
+| 2. VDP TMS9918A (vdp18 de Arnim Laeuger, `src/vdp18/`, envuelto en `src/coleco/coleco_vdp.vhd`) | simulado con GHDL (`bash sim/vdp/run.sh`): Graphics I, sprites y bloqueo al raster HDMI bien |
+| 3. BIOS en el bitstream y cartucho en PSRAM | simulado: la BIOS arranca y ejecuta un cartucho |
+| 4. Menú con carpetas y carga desde la SD (`menu/`, C con SDCC, 6,4 KB) | simulado con una imagen FAT32: lista con carpetas y nombres largos, selección con el mando, carga de Zaxxon (la BIOS muestra su título) |
+| 5. Teclado por UART (teclado numérico, botones, segundo mando) y pin 85 = tecla 1 | probado con Verilator (`bash sim/uart/run.sh`) |
+| 6. Pulido (sonido, PSG de TI, bancos) | pendiente |
+
+Las fases 1 a 4 cargan y se ven bien en la placa (probado por el autor). La fase 5 y el sonido no están probados en placa.
+
+## Compilar
+
+```
+bash menu/build.sh      # menú de la SD + BIOS -> rom/rom.hex y src/board/rom_cfg.vh
+bash tools/build.sh     # bitstream: build/pnr/impl/pnr/coleco_top.fs
+```
+
+Requisitos: Gowin EDA 1.9.12.03, SDCC, Python (`py`), y para las pruebas MSYS2 con GHDL y g++.
+
+## Menú
+
+Muestra carpetas (con `/` delante) y archivos `.col`, `.rom` y `.bin` de una SD FAT32 (MBR o sin particiones),
+16 por pantalla, con nombres largos.
+
+| Mando | Acción |
+|---|---|
+| arriba / abajo | mueve el cursor (se repite al mantener) |
+| izquierda / derecha | página anterior / siguiente |
+| botón 1 | abre la carpeta o carga el juego |
+| botón 2 | vuelve a la carpeta anterior |
+| S2 o pin 86 | vuelve al menú desde un juego |
+
+Límites: cartuchos de 1 KB a 32 KB (con o sin cabecera de copiador de 512 bytes), 6 niveles de carpetas.
+Los cartuchos con cambio de banco y los de más de 32 KB no están soportados. Si el cartucho es menor de
+32 KB, el resto del área queda con lo que hubiera antes.
+
+`MENU_CFLAGS=-DDEBUG bash menu/build.sh` muestra en pantalla el estado del mando y un contador de cuadros.
+
+## Teclado por UART
+
+El USB de la placa es un puerto serie, 115200 8N1 (pines 17 TX y 18 RX; en Windows por ejemplo `COM3`). Al
+arrancar, la placa manda una ayuda; `?` la repite. Solo un programa puede tener el puerto abierto.
+
+| Tecla | Efecto |
+|---|---|
+| `0`-`9`, `*`, `#` | teclado numérico |
+| `w a s d` o flechas | arriba, izquierda, abajo, derecha |
+| espacio, `z`, Enter | botón 1 (en el menú: abrir) |
+| `x`, Backspace, Del | botón 2 (en el menú: atrás) |
+| `c` | a qué mando van las teclas: 1, 2 o ambos (el menú siempre vuelve al 1) |
+| `m` | volver al menú |
+| `?` | repetir la ayuda |
+
+Cada carácter mantiene su tecla 300 ms; la repetición del terminal la mantiene apretada. Las teclas se suman
+a las del mando por pines (que es el mando 1). Pin 85 = tecla 1 del teclado numérico, pin 86 = volver al menú.
+
+## BIOS
+
+La BIOS va **dentro del bitstream** (BSRAM). Pon `coleco.rom` (8192 bytes) en `bios/` (o usa
+`COLECO_BIOS=ruta`) y ejecuta `bash menu/build.sh`. **El `.fs` que sale contiene la BIOS de ColecoVision:
+es privado, no lo publiques ni lo compartas.** `bios/` está en `.gitignore`.
+
+El array de 16 KB es {programa de menú, BIOS}: en modo menú el Z80 ve el programa en `$0000-$1FFF`, en
+modo juego ve la BIOS. El programa de menú puede medir hasta 8 KB.
+
+## Pantalla de prueba sin menú
+
+`bash rom/build.sh` (en vez de `menu/build.sh`) deja `rom/bringup.s`: bloques, una bola que se mueve con el
+joystick y el fondo que cambia de color. Botón 1 copia un cartucho mínimo a la PSRAM y arranca la BIOS
+(pantalla amarilla = la BIOS lo ejecutó); botón 2 arranca la BIOS sin cartucho. S2 o pin 86 vuelven.
+
+## Simulación
+
+- `bash sim/vdp/run.sh`: el VDP solo, con GHDL; deja `build/vdp/frame.png`.
+- Sistema completo desde el netlist de Gowin:
+  `py -I sim/mkimg.py build/sim/sd.img a.col carpeta::b.col`, luego
+  `SDIMG=<ruta absoluta> bash sim/run_sys.sh <cuadros> 02@30-31 10@45-46`
+  (mando: 01 arriba, 02 abajo, 04 izquierda, 08 derecha, 10 botón 1, 20 botón 2). Un cuadro tarda unos
+  3 s. `SHOT=35,60` guarda además esos cuadros.
+
+## Notas de diseño
+
+- El raster HDMI manda: el VDP y la CPU avanzan una línea por tick (`coleco_vdp.vhd`).
+- vdp18 se modificó para no perder el flag de fin de cuadro: con la CPU enganchada al raster, una lectura
+  de estado podía borrar el flag recién activado y el menú se quedaba esperando (ver `THIRD_PARTY_NOTICES.md`).
+- Códigos del teclado numérico (lo que lee el puerto): 0=A 1=D 2=7 3=C 4=2 5=3 6=E 7=5 8=1 9=B *=6 #=9, ninguna=F.

@@ -1,0 +1,13 @@
+build/
+impl/
+*.user
+__pycache__/
+sim/hdmi/build/
+ref/
+*.rom
+*.col
+bios/
+rom/*.bin
+rom/rom.hex
+build_*.log
+sim_time.txt
