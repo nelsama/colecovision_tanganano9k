@@ -1,4 +1,4 @@
-// sn76489.v : Sega PSG. ce = CPU clock enable (3.58 MHz); wr = one-clk pulse.
+// sn76489.v : TI SN76489A PSG (ColecoVision): 15-bit noise LFSR, white = bit0^bit1, reset 4000h. ce = CPU clock enable (3.58 MHz); wr = one-clk pulse.
 module sn76489(
   input             clk, reset, ce, wr,
   input      [7:0]  din,
@@ -15,7 +15,7 @@ module sn76489(
   initial begin
     per0 = 0; per1 = 0; per2 = 0; cnt0 = 0; cnt1 = 0; cnt2 = 0;
     vol0 = 15; vol1 = 15; vol2 = 15; vol3 = 15; t0 = 0; t1 = 0; t2 = 0;
-    nctl = 0; lch = 0; ncnt = 0; nclk = 0; nclk_d = 0; lfsr = 16'h8000; div = 0;
+    nctl = 0; lch = 0; ncnt = 0; nclk = 0; nclk_d = 0; lfsr = 16'h4000; div = 0;
   end
   // 2 dB steps, full = 8191
   function [12:0] lev(input on, input [3:0] v);
@@ -44,7 +44,7 @@ module sn76489(
         nclk <= !nclk;
       end else ncnt <= ncnt - 1'b1;
       nclk_d <= nclk;
-      if (nclk && !nclk_d) lfsr <= {nctl[2] ? lfsr[0] ^ lfsr[3] : lfsr[0], lfsr[15:1]};
+      if (nclk && !nclk_d) lfsr <= {1'b0, nctl[2] ? lfsr[0] ^ lfsr[1] : lfsr[0], lfsr[14:1]};
     end
     if (wr) begin
       if (din[7]) lch <= din[6:4];
@@ -52,7 +52,7 @@ module sn76489(
         0: if (din[7]) per0[3:0] <= din[3:0]; else per0[9:4] <= din[5:0];
         2: if (din[7]) per1[3:0] <= din[3:0]; else per1[9:4] <= din[5:0];
         4: if (din[7]) per2[3:0] <= din[3:0]; else per2[9:4] <= din[5:0];
-        6: begin nctl <= din[2:0]; lfsr <= 16'h8000; end
+        6: begin nctl <= din[2:0]; lfsr <= 16'h4000; end
         1: vol0 <= din[3:0];
         3: vol1 <= din[3:0];
         5: vol2 <= din[3:0];

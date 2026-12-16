@@ -1,3 +1,10 @@
+#include <cstdlib>
+#include <map>
+#include <vector>
+#include <algorithm>
+static std::map<unsigned long, long> cnt, hist;
+static int lastfr = -1;
+static const bool iotr = getenv("IOTRACE") != nullptr; static const int iofrom = getenv("IOFROM") ? atoi(getenv("IOFROM")) : 100;
 // sim_sys frames outdir [pad@from-to ...] : runs the sms_sys netlist
 // (netlist.h), writes every frame as PPM (last 3 only) and checks the raster.
 #include <cstdio>
@@ -115,6 +122,7 @@ int main(int argc, char **argv) {
         for (auto &r : img) for (uint8_t c : r) { fwrite(PAL[c & 15], 1, 3, o); }
         fclose(o);
       }
+      if (iotr && f >= iofrom) printf("f%d int_n=%u\n", f, (get_dbg_st() >> 5) & 1);
       if (f % 20 == 0) printf("frame %d, SD %ld r %ld w\n", f, sd.reads, sd.writes);
       f++; last = t; px = 0; line = -1; prevx = 999; smin = 65535; smax = 0;
     }
@@ -123,6 +131,21 @@ int main(int argc, char **argv) {
       if (rd && !prev) { nR++; if (q & 0x80) { nF++; if (t - lastF > 1000) printf("F read at t=%ld (frame %d) after %ld reads\n", t, f, nR); lastF = t; } }
       if (rd && !prev && f >= 23 && nR % 3000 == 0) printf("read q=%02X st=%02X f=%d nR=%ld\n", q, st, f, nR);
       prev = rd; }
+    if (iotr) {   // counts of I/O accesses per (rd/wr, port, phase)
+      static unsigned pst = 0xFF; unsigned st = get_dbg_st();
+      bool io = !(st & 4), rd = io && !(st & 2), wr = io && !(st & 1);
+      bool prd = !(pst & 4) && !(pst & 2), pwr = !(pst & 4) && !(pst & 1);
+      unsigned long ph = f < 120 ? 0 : f <= 135 ? 1 : 2;
+      if (f >= iofrom && ((rd && !prd) || (wr && !pwr))) cnt[(unsigned long)(ph << 20 | (wr ? 1 << 16 : 0) | (get_dbg_a() & 0xFF))]++;
+      if (f >= iofrom && (pst & 0x20) && !(st & 0x20)) { static long nint = 0; nint++; if (nint <= 5 || nint % 20 == 0) printf("INT falls: #%ld at frame %d\n", nint, f); }
+      if (f >= iofrom && !(st & 2) && (st & 4)) hist[get_dbg_a() >> 4]++;
+      { static long mn = 9999, mx = -1, nw = 0, intln = -1;
+        unsigned pa = get_dbg_a() & 0xFF;
+        if (f >= iofrom && wr && !pwr && (pa == 0xBE || pa == 0xBF)) { if (ln < mn) mn = ln; if (ln > mx) mx = ln; nw++; }
+        if (f >= iofrom && (pst & 0x20) && !(st & 0x20)) intln = ln;
+        if (getenv("LNRESET") == nullptr && f != lastfr) { if (f > iofrom) printf("LN f%d int@%ld vdpwr %ld..%ld n=%ld\n", f - 1, intln, mn, mx, nw); mn = 9999; mx = -1; nw = 0; lastfr = f; } }
+      pst = st;
+    }
     if (get_pix_we()) {
       unsigned a = get_pix_addr(), x = a & 255;
       if (x == 0) line++;
@@ -131,6 +154,8 @@ int main(int argc, char **argv) {
     }
     tick(); t++;
   }
+  for (auto &kv : cnt) printf("IO phase %lu %s port %02lX : %ld\n", kv.first >> 20, (kv.first >> 16 & 1) ? "WR" : "RD", kv.first & 255, kv.second);
+  { std::vector<std::pair<long,unsigned long>> v; for (auto &kv : hist) v.push_back({kv.second, kv.first}); std::sort(v.begin(), v.end()); std::reverse(v.begin(), v.end()); for (size_t i = 0; i < v.size() && i < 12; i++) printf("MEMRD %04lX0: %ld\n", v[i].second, v[i].first); }
   printf("PSRAM overlaps: %ld %ld\n", die[0].lost, die[1].lost);
   printf("SD sectors: %ld read, %ld written\n", sd.reads, sd.writes);
   printf("bad frame lengths: %ld\n", badlen);

@@ -15,7 +15,8 @@
 module coleco_uart #(
   parameter CLK_HZ  = 21600000,
   parameter BAUD    = 115200,
-  parameter HOLD_MS = 300
+  parameter HOLD_MS = 100,      // directions and buttons (more would make the menu repeat)
+  parameter HOLD_K_MS = 300     // keypad: a finger holds it longer than a game polls
 ) (
   input            clk,
   input            uart_rx,
@@ -26,7 +27,8 @@ module coleco_uart #(
   output reg       menu_req        // one clk: go to the menu
 );
   localparam DIV  = (CLK_HZ + BAUD / 2) / BAUD;
-  localparam HOLD = CLK_HZ / 1000 * HOLD_MS;
+  localparam HOLD   = CLK_HZ / 1000 * HOLD_MS;
+  localparam HOLD_K = CLK_HZ / 1000 * HOLD_K_MS;
 
   // --- receiver ---------------------------------------------------------------
   reg [2:0]  rx_s = 3'b111;
@@ -91,7 +93,7 @@ module coleco_uart #(
     help_ev <= 0;
     tgt_ev <= 0;
     if (k_tm != 0) k_tm <= k_tm - 1'b1;
-    else if (q_have) begin t_key <= q_key; k_tm <= HOLD; q_have <= 0; end
+    else if (q_have) begin t_key <= q_key; k_tm <= HOLD_K; q_have <= 0; end
     else t_key <= 4'hF;
     if (d_tm != 0) d_tm <= d_tm - 1'b1; else t_dir <= 0;
     if (b_tm != 0) b_tm <= b_tm - 1'b1; else t_btn <= 0;
@@ -112,7 +114,7 @@ module coleco_uart #(
         esc <= 0;
         if (kcode(rx_data) != 4'hF) begin
           if (k_tm != 0 && t_key != kcode(rx_data)) begin q_key <= kcode(rx_data); q_have <= 1; end
-          else begin t_key <= kcode(rx_data); k_tm <= HOLD; q_have <= 0; end
+          else begin t_key <= kcode(rx_data); k_tm <= HOLD_K; q_have <= 0; end
         end
         if (dcode(rx_data) != 0) begin t_dir <= dcode(rx_data); d_tm <= HOLD; end
         if (bcode(rx_data) != 0) begin t_btn <= bcode(rx_data); b_tm <= HOLD; end

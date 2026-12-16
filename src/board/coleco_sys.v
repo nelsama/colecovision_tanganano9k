@@ -85,7 +85,8 @@ module coleco_sys(
   wire [15:0] a;
   wire [7:0]  dout;
   wire [7:0]  din;
-  T80sed u_cpu(.RESET_n(!reset), .CLK_n(clk), .CLKEN(ce), .WAIT_n(1'b1), .INT_n(1'b1),
+  wire        cpu_wait_n;
+  T80sed u_cpu(.RESET_n(!reset), .CLK_n(clk), .CLKEN(ce), .WAIT_n(cpu_wait_n), .INT_n(1'b1),
     .NMI_n(vdp_int_n), .BUSRQ_n(1'b1), .M1_n(m1_n), .MRD_T1(mrd_t1), .MREQ_n(mreq_n), .IORQ_n(iorq_n),
     .RD_n(rd_n), .WR_n(wr_n), .RFSH_n(), .HALT_n(), .BUSAK_n(), .A(a), .DI(din), .DO(dout));
 
@@ -96,6 +97,20 @@ module coleco_sys(
   wire mem_w = wr_p && !mreq_n;
   wire io_w  = wr_p && !iorq_n, io_r = rd_p && !iorq_n;
   wire [2:0] ios = a[7:5];
+
+  // Wait states of the real console (game mode only; the menu runs flat out):
+  // one extra state on every M1 cycle (flip-flop U8A) and 32 CPU clocks after each PSG write.
+  // Raster-timed games (Defender's sprite multiplexing) depend on this cycle count.
+  reg        m1w;
+  reg  [5:0] pw;
+  initial begin m1w = 0; pw = 0; end
+  always @(posedge clk) begin
+    if (reset || m1_n) m1w <= 1'b0; else if (ce) m1w <= !m1w;
+    if (reset) pw <= 6'd0;
+    else if (io_w && ios == 3'b111) pw <= 6'd32;
+    else if (ce && pw != 6'd0) pw <= pw - 1'b1;
+  end
+  assign      cpu_wait_n = menu ? 1'b1 : !(m1w || pw != 6'd0);
 
   // --- memory map ---------------------------------------------------------------
   wire       mrom_cs = menu && a[15:13] == 3'b000;
@@ -198,9 +213,9 @@ module coleco_sys(
     else if (io_w && ios == 3'b100) kpmode <= 1;
     else if (io_w && ios == 3'b110) kpmode <= 0;
   end
-  // bit 0 up, 1 right, 2 down, 3 left; bit 6 fire (button 1) or arm (button 2); active low
-  wire [7:0] c1 = kpmode ? {1'b1, !pad1[5], 2'b11, key1} : {1'b1, !pad1[4], 2'b11, !pad1[2], !pad1[1], !pad1[3], !pad1[0]};
-  wire [7:0] c2 = kpmode ? {1'b1, !pad2[5], 2'b11, key2} : {1'b1, !pad2[4], 2'b11, !pad2[2], !pad2[1], !pad2[3], !pad2[0]};
+  // bit 7 = spinner quadrature (0 when idle, like the real console: key 1 reads 7D); bits 0-3 up/right/down/left, bit 6 fire (button 1) or arm (button 2); active low
+  wire [7:0] c1 = kpmode ? {1'b0, !pad1[5], 2'b11, key1} : {1'b0, !pad1[4], 2'b11, !pad1[2], !pad1[1], !pad1[3], !pad1[0]};
+  wire [7:0] c2 = kpmode ? {1'b0, !pad2[5], 2'b11, key2} : {1'b0, !pad2[4], 2'b11, !pad2[2], !pad2[1], !pad2[3], !pad2[0]};
 
   reg [7:0] q_io;
   always @(posedge clk) if (io_r && creg)

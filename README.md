@@ -13,9 +13,9 @@ HDMI, PSRAM y cargador SD).
 | 3. BIOS en el bitstream y cartucho en PSRAM | simulado: la BIOS arranca y ejecuta un cartucho |
 | 4. Menú con carpetas y carga desde la SD (`menu/`, C con SDCC, 6,4 KB) | simulado con una imagen FAT32: lista con carpetas y nombres largos, selección con el mando, carga de Zaxxon (la BIOS muestra su título) |
 | 5. Teclado por UART (teclado numérico, botones, segundo mando) y pin 85 = tecla 1 | probado con Verilator (`bash sim/uart/run.sh`) |
-| 6. Pulido (sonido, PSG de TI, bancos) | pendiente |
+| 6. Pulido: ruido del PSG de TI, esperas del Z80 como la consola real, espejo de cartuchos < 32 KB | simulado (espejo comprobado con un cartucho de prueba, `rom/mirrortest.s`); pendiente: bancos > 32 KB, spinner |
 
-Las fases 1 a 4 cargan y se ven bien en la placa (probado por el autor). La fase 5 y el sonido no están probados en placa.
+Las fases 1 a 4 cargan y se ven bien en la placa (probado por el autor). De la fase 5, el UART y el teclado funcionan en placa (Defender arranca con 1/2). El sonido y la fase 6 no están probados en placa.
 
 ## Compilar
 
@@ -25,6 +25,11 @@ bash tools/build.sh     # bitstream: build/pnr/impl/pnr/coleco_top.fs
 ```
 
 Requisitos: Gowin EDA 1.9.12.03, SDCC, Python (`py`), y para las pruebas MSYS2 con GHDL y g++.
+
+`tools/build.sh` es la forma soportada de compilar. El `COLECO_TN9K.gprj` solo trae la lista de archivos; si abres el
+proyecto en el IDE de Gowin, configura en *Project > Configuration*: dispositivo GW1NR-LV9QN88PC6/I5 (versión C),
+módulo superior `coleco_top`, estándar Verilog SystemVerilog 2017, ruta de includes `src/board`, *Place Option* 1,
+*Route Option* 1, *Timing Driven* activo, y SSPI y MSPI como GPIO (los pines de la SD los usan).
 
 ## Menú
 
@@ -60,7 +65,7 @@ arrancar, la placa manda una ayuda; `?` la repite. Solo un programa puede tener 
 | `m` | volver al menú |
 | `?` | repetir la ayuda |
 
-Cada carácter mantiene su tecla 300 ms; la repetición del terminal la mantiene apretada. Las teclas se suman
+Cada carácter mantiene su tecla 100 ms (teclado numérico: 300 ms); la repetición del terminal la mantiene apretada. Las teclas se suman
 a las del mando por pines (que es el mando 1). Pin 85 = tecla 1 del teclado numérico, pin 86 = volver al menú.
 
 ## BIOS
@@ -88,6 +93,15 @@ joystick y el fondo que cambia de color. Botón 1 copia un cartucho mínimo a la
   3 s. `SHOT=35,60` guarda además esos cuadros.
 
 ## Notas de diseño
+
+- Los puertos de controlador devuelven el bit 7 a 0 (señal del spinner en reposo), como la consola real: la tecla 1
+  lee `$7D` y la 2 `$77`. Defender compara el byte completo y con el bit 7 a 1 no aceptaba el teclado.
+- En modo juego el Z80 lleva las esperas de la consola: un estado extra en cada ciclo M1 y 32 ciclos tras cada
+  escritura al PSG. Defender multiplexa los sprites a mitad de cuadro contando ciclos; sin las esperas el Z80 iba
+  más rápido que el real y salían trozos de sprites sueltos en el radar. El menú corre sin esperas.
+- Los cartuchos de menos de 32 KB se repiten sobre el resto del área `$8000-$FFFF` (el cartucho real no decodifica
+  las líneas altas de dirección).
+- El ruido del PSG es el del SN76489A (LFSR de 15 bits, realimentación bit0 xor bit1, inicio `$4000`).
 
 - El raster HDMI manda: el VDP y la CPU avanzan una línea por tick (`coleco_vdp.vhd`).
 - vdp18 se modificó para no perder el flag de fin de cuadro: con la CPU enganchada al raster, una lectura

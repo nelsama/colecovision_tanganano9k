@@ -226,9 +226,20 @@ u8 fat_load(u32 cl, u32 size) {
     if (!sd_dma(cur_lba, 0, addr)) { fat_err = E_READ; return 0; }
     addr += 512;
     if (!(k & 3)) progress(k, total);
-    if (++k == total) return 1;
+    if (++k == total) break;
     if (!advance()) goto eof;
   }
+  // smaller than 32 KB: repeat the file over the rest of the cartridge area (mirror,
+  // like the real cartridge that does not decode the upper address lines)
+  k = 0;
+  seek0(cl);
+  if (skip) advance();
+  for (; addr < 0x10000UL; addr += 512) {
+    if (!sd_dma(cur_lba, 0, addr)) { fat_err = E_READ; return 0; }
+    if (++k == total) { k = 0; seek0(cl); if (skip) advance(); }
+    else advance();
+  }
+  return 1;
 eof:
   if (!fat_err) fat_err = E_SIZE;
   return 0;
