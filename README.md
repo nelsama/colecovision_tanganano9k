@@ -46,9 +46,13 @@ Muestra carpetas (con `/` delante) y archivos `.col`, `.rom` y `.bin` de una SD 
 
 Límites: cartuchos de 1 KB a 32 KB (con o sin cabecera de copiador de 512 bytes), 6 niveles de carpetas.
 Los cartuchos con cambio de banco y los de más de 32 KB no están soportados. Si el cartucho es menor de
-32 KB, el resto del área queda con lo que hubiera antes.
+32 KB, se repite sobre el resto del área (espejo, como el cartucho real).
 
 `MENU_CFLAGS=-DDEBUG bash menu/build.sh` muestra en pantalla el estado del mando y un contador de cuadros.
+
+## Documentación
+
+En [docs/](docs/README.md): arquitectura, pines, menú y cargador, simulación y depuración, compatibilidad.
 
 ## Teclado por UART
 
