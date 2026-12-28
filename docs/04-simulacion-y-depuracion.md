@@ -7,7 +7,6 @@ Con la placa no se ve el interior del core, así que casi todo se verifica antes
 | Qué se prueba | Comando | Herramienta |
 |---|---|---|
 | VDP solo (Graphics I, sprites, bloqueo al raster) | `bash sim/vdp/run.sh` | GHDL; deja `build/vdp/frame.png` |
-| UART (13 comprobaciones) | `bash sim/uart/run.sh` | Verilator; debe terminar con «ALL OK» |
 | Sistema completo | `bash sim/run_sys.sh <cuadros> <mando@desde-hasta> ...` | netlist de Gowin convertido a C++ |
 | HDMI | `bash sim/hdmi/run.sh` | GHDL y Node (`receptor.js` decodifica la salida) |
 

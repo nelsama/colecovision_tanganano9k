@@ -4,7 +4,7 @@
 
 ```
                 +---------------------------- coleco_sys ----------------------------+
- mandos/UART -->| controladores                                                       |
+ mando    -->  | controladores                                                       |
                 |                                                                     |
                 |  Z80 (T80sed) <--> mapa de memoria <--> BSRAM: BIOS/menú, RAM       |
                 |        |                          \--> PSRAM: cartucho (die 0)      |
@@ -20,7 +20,7 @@
 | VDP TMS9918A | `src/vdp18/`, envoltorio `src/coleco/coleco_vdp.vhd` | vdp18 de Arnim Laeuger, tomado de ColecoVision_MiSTer |
 | PSG | `src/coleco/sn76489.v` | SN76489A, ruido de TI (ver abajo) |
 | Sistema | `src/board/coleco_sys.v` | propio |
-| Pines, reloj, HDMI, audio, UART | `src/board/coleco_top.v`, `hdmi/`, `coleco2hdmi.v`, `hdmi_audio.v`, `coleco_uart.v` | propio, HDMI de otro proyecto de la placa |
+| Pines, reloj, HDMI, audio, mando | `src/board/coleco_top.v`, `hdmi/`, `coleco2hdmi.v`, `hdmi_audio.v`, `coleco_pad.v`, `genesis_pad.v` | propio, HDMI de otro proyecto de la placa |
 | PSRAM | `src/memory/psram_chan.vhd` | canal de acceso a las dos memorias de la placa (solo se usa la primera) |
 
 Los avisos de terceros están en [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).

@@ -12,6 +12,8 @@ module coleco2hdmi(
   input      [8:0]  waddr,
   input      [3:0]  wdata,
   input             clk_pix,
+  input             kp_open,    // on-screen keypad (coleco_pad.v)
+  input      [3:0]  kp_sel,
   output reg        line_t, line_f,
   output reg [9:0]  h_tx, v_tx,
   output reg [7:0]  r, g, b,
@@ -75,8 +77,47 @@ module coleco2hdmi(
   wire [7:0] sg = bl3 ? ag[8:1] : rgb3[15:8];
   wire [7:0] sb = bl3 ? ab[8:1] : rgb3[7:0];
 
+  // --- on-screen keypad: 3 x 4 keys of 64 x 64, glyphs of 5 x 8 scaled x 4 ------
+  localparam KX = 264, KY = 112;
+  reg       ko1, ko2;
+  reg [3:0] ks1, ks2;
+  always @(posedge clk_pix) begin
+    ko1 <= kp_open; ko2 <= ko1;
+    ks1 <= kp_sel;  ks2 <= ks1;
+  end
+  wire [9:0] kx = h - KX, ky = v - KY;
+  wire       kbox = ko2 && h >= KX && h < KX + 192 && v >= KY && v < KY + 256;
+  wire [3:0] kcell = {ky[7:6], kx[7:6]};          // {row, column}, as kp_sel
+  reg [39:0] gl;                                   // top row first
+  always @* case (kcell)
+    4'b00_00: gl = {5'h04, 5'h0C, 5'h04, 5'h04, 5'h04, 5'h04, 5'h0E, 5'h00};   // 1
+    4'b00_01: gl = {5'h0E, 5'h11, 5'h01, 5'h02, 5'h04, 5'h08, 5'h1F, 5'h00};   // 2
+    4'b00_10: gl = {5'h1E, 5'h01, 5'h01, 5'h0E, 5'h01, 5'h01, 5'h1E, 5'h00};   // 3
+    4'b01_00: gl = {5'h02, 5'h06, 5'h0A, 5'h12, 5'h1F, 5'h02, 5'h02, 5'h00};   // 4
+    4'b01_01: gl = {5'h1F, 5'h10, 5'h1E, 5'h01, 5'h01, 5'h11, 5'h0E, 5'h00};   // 5
+    4'b01_10: gl = {5'h06, 5'h08, 5'h10, 5'h1E, 5'h11, 5'h11, 5'h0E, 5'h00};   // 6
+    4'b10_00: gl = {5'h1F, 5'h01, 5'h02, 5'h04, 5'h08, 5'h08, 5'h08, 5'h00};   // 7
+    4'b10_01: gl = {5'h0E, 5'h11, 5'h11, 5'h0E, 5'h11, 5'h11, 5'h0E, 5'h00};   // 8
+    4'b10_10: gl = {5'h0E, 5'h11, 5'h11, 5'h0F, 5'h01, 5'h02, 5'h0C, 5'h00};   // 9
+    4'b11_00: gl = {5'h00, 5'h04, 5'h15, 5'h0E, 5'h15, 5'h04, 5'h00, 5'h00};   // *
+    4'b11_01: gl = {5'h0E, 5'h11, 5'h13, 5'h15, 5'h19, 5'h11, 5'h0E, 5'h00};   // 0
+    4'b11_10: gl = {5'h0A, 5'h0A, 5'h1F, 5'h0A, 5'h1F, 5'h0A, 5'h0A, 5'h00};   // #
+    default: gl = 40'd0;
+  endcase
+  wire [5:0] gx = kx[5:0] - 6'd22, gy = ky[5:0] - 6'd16;
+  wire [4:0] grow = gl[(3'd7 - gy[4:2]) * 5 +: 5];
+  wire       kink = gx < 6'd20 && gy < 6'd32 && grow[3'd4 - gx[4:2]];
+  wire       kedge = kx[5:1] == 0 || ky[5:1] == 0;
+  reg        kb1, kb2, kb3;
+  reg [23:0] kc1, kc2, kc3;
+
   always @(posedge clk_pix) begin
     ra   <= {v[1], px};
+    kb1  <= kbox;
+    kc1  <= kedge ? 24'h000000 : kcell == ks2 ? (kink ? 24'h101838 : 24'hFFC040)
+                                              : (kink ? 24'hFFFFFF : 24'h101838);
+    {kb2, kc2} <= {kb1, kc1};
+    {kb3, kc3} <= {kb2, kc2};
     vis1 <= h >= X0 && h < X0 + 640 && v < 480;
     bl1  <= ph == 2;
     de1  <= h < 720 && v < 480;
@@ -87,8 +128,8 @@ module coleco2hdmi(
     rgb3 <= pal;  prev <= rgb3;
     {vis3, bl3, de3, hs3, vs3} <= {vis2, bl2, de2, hs2, vs2};
     {de, hs, vs} <= {de3, hs3, vs3};
-    r <= vis3 ? sr : 8'd0;
-    g <= vis3 ? sg : 8'd0;
-    b <= vis3 ? sb : 8'd0;
+    r <= kb3 ? kc3[23:16] : vis3 ? sr : 8'd0;
+    g <= kb3 ? kc3[15:8]  : vis3 ? sg : 8'd0;
+    b <= kb3 ? kc3[7:0]   : vis3 ? sb : 8'd0;
   end
 endmodule

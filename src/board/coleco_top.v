@@ -1,9 +1,9 @@
 // coleco_top.v : ColecoVision on the Sipeed Tang Nano 9K (GW1NR-LV9QN88PC6/I5).
 //   PLL sys : 27 / 5 x 16 = 86.4 MHz, + 90 degrees (PSRAM), CLKOUTD /4 = 21.6 MHz
 //   hdmi_phy: 27 x 5 = 135 MHz, CLKDIV /5 = 27 MHz pixel clock
-// Pad: joy_* pins, fire = button 1, btn2 = button 2; pin 85 = keypad 1.
-// UART (USB of the board, 115200 8N1): keypad and the other buttons, see coleco_uart.v.
-// S1 = reset, S2 or pin 86 = menu.
+// Sega Genesis pad (SELECT on pin 41) or Atari stick, with an on-screen keypad,
+// see coleco_pad.v. Pin 85 = keypad 1.
+// S1 = reset, S2 or pin 86 = menu (2 s: leave the core).
 // LEDs: 0 machine locked to the HDMI raster, 1 heartbeat, 2 any pad button, 3 menu, 4 loading.
 module coleco_top(
   input        clk27,
@@ -11,10 +11,10 @@ module coleco_top(
   output [5:0] led_n,
   output       tmds_ck_p, tmds_ck_n,
   output [2:0] tmds_d_p, tmds_d_n,
-  input        joy_up, joy_down, joy_left, joy_right, joy_fire, joy_btn2,
+  input        joy_up, joy_down, joy_left, joy_right, joy_fire, joy_btn2,  // btn2 = DB9 6, fire = DB9 9
+  output       joy_sel,
+  output       reconfig_n,             // low: load the internal flash again
   output       audio_l, audio_r,
-  input        uart_rx,
-  output       uart_tx,
   output       sd_sck, sd_cmd, sd_cs,
   input        sd_dat0,
   output [1:0]  O_psram_ck,
@@ -47,13 +47,11 @@ module coleco_top(
     else if (reset) por <= por + 1'b1;
   end
 
-  // pad, active low pins; opposite directions together are ignored
-  reg [5:0] p0 = 0, p1 = 0;
-  always @(posedge clk) begin
-    p0 <= ~{joy_btn2, joy_fire, joy_right, joy_left, joy_down, joy_up};
-    p1 <= p0;
-  end
-  wire [5:0] pad_pins = {p1[5:4], p1[3] & ~p1[2], p1[2] & ~p1[3], p1[1] & ~p1[0], p1[0] & ~p1[1]};
+  wire g_up, g_down, g_left, g_right, g_b, g_c, g_a, g_start, g_x, g_y, g_z;
+  genesis_pad u_gen(.clk(clk), .pin_up(joy_up), .pin_down(joy_down), .pin_left(joy_left),
+    .pin_right(joy_right), .pin_6(joy_btn2), .pin_9(joy_fire), .sel(joy_sel),
+    .up(g_up), .down(g_down), .left(g_left), .right(g_right), .b(g_b), .c(g_c),
+    .a(g_a), .start(g_start), .x(g_x), .y(g_y), .z(g_z));
   // pin 85 = keypad 1 (debounced ~3 ms)
   reg [1:0]  k2 = 2'b11;
   reg [15:0] kd = 0;
@@ -63,15 +61,7 @@ module coleco_top(
     if (!k2[1] == k1_down) kd <= 0;
     else begin kd <= kd + 1'b1; if (&kd) k1_down <= !k1_down; end
   end
-  // terminal keyboard
   wire       menu;
-  wire [5:0] upad1, upad2;
-  wire [3:0] ukey1, ukey2;
-  wire       umenu;
-  coleco_uart u_uart(.clk(clk), .uart_rx(uart_rx), .uart_tx(uart_tx), .menu(menu),
-    .pad1(upad1), .pad2(upad2), .key1(ukey1), .key2(ukey2), .menu_req(umenu));
-  wire [5:0] pad  = pad_pins | upad1;
-  wire [3:0] key1 = k1_down ? 4'hD : ukey1;
   wire [15:0] sample;
   wire        pix_we, line_t, line_f, locked;
   wire [8:0]  pix_addr;
@@ -86,6 +76,16 @@ module coleco_top(
     to_menu <= &sd;
   end
   wire        sd_active, t0, t1, we0, we1;
+  reg [23:0] beat = 0;
+  always @(posedge clk) beat <= beat + 1'b1;
+  wire [5:0] pad;
+  wire [3:0] key1, kp_sel;
+  wire       kp_open, pad_menu, leave;
+  coleco_pad u_pad(.clk(clk), .tick(&beat[17:0]), .menu(menu), .up(g_up), .down(g_down), .left(g_left),
+    .right(g_right), .b(g_b), .c(g_c), .a(g_a), .start(g_start), .x(g_x), .y(g_y), .z(g_z),
+    .board_key1(k1_down), .s2(!s2[1]), .pad(pad), .key(key1), .kp_open(kp_open), .kp_sel(kp_sel),
+    .to_menu(pad_menu), .leave(leave));
+  assign reconfig_n = leave ? 1'b0 : 1'bz;
   wire [21:0] a0, a1;
   wire [7:0]  d0, d1;
   wire [15:0] w0, w1;
@@ -97,10 +97,10 @@ module coleco_top(
     .rwds(IO_psram_rwds[1]), .dq(IO_psram_dq[15:8]));
   assign O_psram_ck_n = 2'b00;
   assign O_psram_reset_n = {2{lock_s}};
-  coleco_sys u_sys(.to_menu(to_menu | umenu), .menu(menu), .sd_active(sd_active),
+  coleco_sys u_sys(.to_menu(to_menu | pad_menu), .menu(menu), .sd_active(sd_active),
     .sd_sck(sd_sck), .sd_cmd(sd_cmd), .sd_cs(sd_cs), .sd_dat0(sd_dat0),
     .t0(t0), .t1(t1), .we0(we0), .we1(we1), .a0(a0), .a1(a1), .d0(d0), .d1(d1), .w0(w0), .w1(w1),
-    .clk(clk), .reset_in(reset), .pad1(pad), .pad2(upad2), .key1(key1), .key2(ukey2), .sample(sample),
+    .clk(clk), .reset_in(reset), .pad1(pad), .pad2(6'd0), .key1(key1), .key2(4'hF), .sample(sample),
     .pix_we(pix_we), .pix_addr(pix_addr), .pix_color(pix_color), .frame_t(),
     .line_t(line_t), .line_f(line_f), .locked(locked));
 
@@ -108,7 +108,7 @@ module coleco_top(
   wire hs, vs, de;
   wire [9:0] h_tx, v_tx;
   coleco2hdmi u_v2h(.clk(clk), .we(pix_we), .waddr(pix_addr), .wdata(pix_color),
-    .clk_pix(clk_pix), .line_t(line_t), .line_f(line_f), .h_tx(h_tx), .v_tx(v_tx), .r(r), .g(g), .b(b), .hs(hs), .vs(vs), .de(de));
+    .clk_pix(clk_pix), .kp_open(kp_open), .kp_sel(kp_sel), .line_t(line_t), .line_f(line_f), .h_tx(h_tx), .v_tx(v_tx), .r(r), .g(g), .b(b), .hs(hs), .vs(vs), .de(de));
 
   // HDMI with 48 kHz audio (DVI only: FULL => false in hdmi_tx.vhd)
   wire        audio_req;
@@ -133,7 +133,5 @@ module coleco_top(
   assign audio_l = acc[16];
   assign audio_r = acc[16];
 
-  reg [23:0] beat = 0;
-  always @(posedge clk) beat <= beat + 1'b1;
   assign led_n = ~{1'b0, sd_active, menu, |pad, beat[23], locked};
 endmodule

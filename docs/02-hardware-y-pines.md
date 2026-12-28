@@ -12,6 +12,8 @@ Placa: Sipeed Tang Nano 9K (Gowin GW1NR-LV9QN88PC6/I5). Los pines están en
 | `btn_s2_n` | 3 | S2: volver al menú |
 | `btn_credit` | 86 | volver al menú (a nivel bajo, se combina con S2) |
 | `btn_start1` | 85 | tecla 1 del teclado numérico (a nivel bajo) |
+| `joy_sel` | 41 | SELECT del mando Genesis (DB9 pin 7) |
+| `reconfig_n` | 9 | a nivel bajo recarga la flash interna |
 | `joy_up` | 30 | mando 1: arriba |
 | `joy_down` | 33 | abajo |
 | `joy_left` | 34 | izquierda |
@@ -22,8 +24,6 @@ Placa: Sipeed Tang Nano 9K (Gowin GW1NR-LV9QN88PC6/I5). Los pines están en
 | `sd_cmd` | 37 | SD: MOSI |
 | `sd_cs` | 38 | SD: selección |
 | `sd_dat0` | 39 | SD: MISO |
-| `uart_tx` | 17 | UART hacia el PC (el USB de la placa) |
-| `uart_rx` | 18 | UART desde el PC |
 | `audio_l`, `audio_r` | 77, 76 | PWM (sigma-delta); el mismo audio sale por el HDMI |
 | `tmds_*` | 68-75 | HDMI |
 | `led_n[0..5]` | 10, 11, 13, 14, 15, 16 | LEDs de la placa |
@@ -32,11 +32,6 @@ Todas las entradas llevan pull-up y se leen a nivel bajo: el joystick es un conj
 Direcciones opuestas a la vez se ignoran. Los pines de la SD son los de la ranura de la propia placa y por eso
 el proyecto usa SSPI y MSPI como GPIO (`use_sspi_as_gpio`, `use_mspi_as_gpio`).
 
-## UART
-
-El USB de la placa (el chip BL702) ofrece un puerto serie a 115200 8N1. En Windows aparece como «USB Serial
-Port» (por ejemplo `COM3`); búscalo en el Administrador de dispositivos. Solo un programa puede tener el puerto
-abierto a la vez.
 
 ## LEDs
 

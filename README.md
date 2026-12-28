@@ -1,7 +1,7 @@
 # ColecoVision para la Tang Nano 9K (en desarrollo)
 
 Núcleo de ColecoVision para la Sipeed Tang Nano 9K, con cartuchos desde la SD, HDMI 480p con audio,
-mando por pines y teclado numérico por UART. Parte del proyecto SMS_tanganano9k (mismo Z80 T80, PSG,
+mando Sega Genesis de 6 botones y teclado numérico en pantalla. Versión 1.0.0. Parte del proyecto SMS_tanganano9k (mismo Z80 T80, PSG,
 HDMI, PSRAM y cargador SD).
 
 ## Estado
@@ -12,10 +12,10 @@ HDMI, PSRAM y cargador SD).
 | 2. VDP TMS9918A (vdp18 de Arnim Laeuger, `src/vdp18/`, envuelto en `src/coleco/coleco_vdp.vhd`) | simulado con GHDL (`bash sim/vdp/run.sh`): Graphics I, sprites y bloqueo al raster HDMI bien |
 | 3. BIOS en el bitstream y cartucho en PSRAM | simulado: la BIOS arranca y ejecuta un cartucho |
 | 4. Menú con carpetas y carga desde la SD (`menu/`, C con SDCC, 6,4 KB) | simulado con una imagen FAT32: lista con carpetas y nombres largos, selección con el mando, carga de Zaxxon (la BIOS muestra su título) |
-| 5. Teclado por UART (teclado numérico, botones, segundo mando) y pin 85 = tecla 1 | probado con Verilator (`bash sim/uart/run.sh`) |
+| 5. Mando Genesis y teclado numérico en pantalla (`src/board/coleco_pad.v`) | simulado y probado en la placa |
 | 6. Pulido: ruido del PSG de TI, esperas del Z80 como la consola real, espejo de cartuchos < 32 KB | simulado (espejo comprobado con un cartucho de prueba, `rom/mirrortest.s`); pendiente: bancos > 32 KB, spinner |
 
-Las fases 1 a 4 cargan y se ven bien en la placa (probado por el autor). De la fase 5, el UART y el teclado funcionan en placa (Defender arranca con 1/2). El sonido y la fase 6 no están probados en placa.
+Las fases 1 a 5 cargan y funcionan en la placa (probado por el autor). El control por teclado desde el PC (UART) se quitó en la 1.0.0.
 
 ## Compilar
 
@@ -40,9 +40,8 @@ Muestra carpetas (con `/` delante) y archivos `.col`, `.rom` y `.bin` de una SD 
 |---|---|
 | arriba / abajo | mueve el cursor (se repite al mantener) |
 | izquierda / derecha | página anterior / siguiente |
-| botón 1 | abre la carpeta o carga el juego |
-| botón 2 | vuelve a la carpeta anterior |
-| S2 o pin 86 | vuelve al menú desde un juego |
+| **B** o **Start** | abre la carpeta o carga el juego |
+| **C** | vuelve a la carpeta anterior |
 
 Límites: cartuchos de 1 KB a 32 KB (con o sin cabecera de copiador de 512 bytes), 6 niveles de carpetas.
 Los cartuchos con cambio de banco y los de más de 32 KB no están soportados. Si el cartucho es menor de
@@ -54,23 +53,23 @@ Los cartuchos con cambio de banco y los de más de 32 KB no están soportados. S
 
 En [docs/](docs/README.md): arquitectura, pines, menú y cargador, simulación y depuración, compatibilidad.
 
-## Teclado por UART
+## Mando y teclado en pantalla
 
-El USB de la placa es un puerto serie, 115200 8N1 (pines 17 TX y 18 RX; en Windows por ejemplo `COM3`). Al
-arrancar, la placa manda una ayuda; `?` la repite. Solo un programa puede tener el puerto abierto.
+Mando Sega Genesis de 6 botones (DB9; SELECT, el pin 7, va al pin 41) o joystick de Atari.
 
-| Tecla | Efecto |
-|---|---|
-| `0`-`9`, `*`, `#` | teclado numérico |
-| `w a s d` o flechas | arriba, izquierda, abajo, derecha |
-| espacio, `z`, Enter | botón 1 (en el menú: abrir) |
-| `x`, Backspace, Del | botón 2 (en el menú: atrás) |
-| `c` | a qué mando van las teclas: 1, 2 o ambos (el menú siempre vuelve al 1) |
-| `m` | volver al menú |
-| `?` | repetir la ayuda |
+| Genesis | En el juego | Con el teclado abierto |
+|---|---|---|
+| Cruceta | joystick | elegir tecla |
+| **B** | disparo 1 | pulsar la tecla (al soltar se cierra) |
+| **C** | disparo 2 | cerrar |
+| **Start** | tecla **1** | — |
+| **A** | abrir el teclado | cerrar |
+| **X** (0,4 s) | menú de juegos | menú de juegos |
+| **Y + Z** (2 s) | salir del núcleo | salir del núcleo |
 
-Cada carácter mantiene su tecla 100 ms (teclado numérico: 300 ms); la repetición del terminal la mantiene apretada. Las teclas se suman
-a las del mando por pines (que es el mando 1). Pin 85 = tecla 1 del teclado numérico, pin 86 = volver al menú.
+El teclado en pantalla tiene las 12 teclas del mando de ColecoVision (`1`-`9`, `*`, `0`, `#`). Pin 85 = tecla 1,
+S2 o pin 86 = menú (2 s: salir). Salir del núcleo baja `RECONFIG_N` (pin 9) y la placa vuelve a cargar la flash
+interna. Solo hay un mando.
 
 ## BIOS
 

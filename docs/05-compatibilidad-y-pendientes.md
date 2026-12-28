@@ -5,7 +5,7 @@
 | Cosa | Dónde | Resultado |
 |---|---|---|
 | Arranque, BIOS, menú con carpetas y nombres largos | placa y simulación | funciona |
-| Teclado por UART, botón 1 del menú, pin 85 | placa | funciona |
+| Mando Genesis, teclado en pantalla y ayuda del menú (1.0.0) | placa | funciona |
 | Defender: teclado 1/2 | placa y simulación | funciona tras poner el bit 7 a 0 |
 | Defender: sprites del radar | simulación, y el autor reporta que ya funciona en la placa | tras añadir las esperas del Z80; en la simulación quedaban rayitas pequeñas ocasionales |
 | Espejo de cartuchos pequeños | simulación | verificado con `rom/mirrortest.s` |
@@ -41,6 +41,6 @@ Los más sensibles al comportamiento del VDP y a los tiempos del Z80:
 ## Trabajo futuro
 
 - Cambio de banco y cartuchos de más de 32 KB.
-- Entrada de spinner y volante (por ejemplo, dos pines o el UART).
+- Entrada de spinner y volante (por ejemplo, dos pines).
 - Verificar y ajustar el sonido en más juegos.
 - Un `project_process_config.json` para el IDE de Gowin (el `.gprj` solo trae la lista de archivos).

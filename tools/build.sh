@@ -16,7 +16,8 @@ OUT=$ROOT/build/$MODE; mkdir -p "$OUT"; cd "$OUT"
   echo "set_option -include_path {$W/src/board}"
   if [ "$MODE" = pnr ]; then
     echo "add_file -type verilog {$W/src/board/coleco_psport.v}"
-    echo "add_file -type verilog {$W/src/board/coleco_uart.v}"
+    echo "add_file -type verilog {$W/src/board/genesis_pad.v}"
+    echo "add_file -type verilog {$W/src/board/coleco_pad.v}"
     echo "add_file -type verilog {$W/src/board/coleco_top.v}"
     for f in "$W"/src/board/hdmi/*.vhd "$W"/src/memory/*.vhd; do echo "add_file -type vhdl {$f}"; done
     echo "add_file -type cst {$W/src/board/coleco_tn9k.cst}"

@@ -27,7 +27,8 @@
         <File path="src/board/coleco2hdmi.v" type="file.verilog" enable="1"/>
         <File path="src/board/coleco_sys.v" type="file.verilog" enable="1"/>
         <File path="src/board/coleco_psport.v" type="file.verilog" enable="1"/>
-        <File path="src/board/coleco_uart.v" type="file.verilog" enable="1"/>
+        <File path="src/board/genesis_pad.v" type="file.verilog" enable="1"/>
+        <File path="src/board/coleco_pad.v" type="file.verilog" enable="1"/>
         <File path="src/memory/psram_chan.vhd" type="file.vhdl" enable="1"/>
         <File path="src/board/coleco_top.v" type="file.verilog" enable="1"/>
         <File path="src/board/hdmi/hdmi_phy.vhd" type="file.vhdl" enable="1"/>
